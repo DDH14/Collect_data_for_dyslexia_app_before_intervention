@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Đọc to – Thử thách theo trình độ (tự tăng cấp)</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --text:#0f172a; --muted:#64748b;
+      --panel:#ffffff; --border:#e2e8f0; --accent:#2563eb; --danger:#ef4444; --ok:#16a34a;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+    header{position:sticky;top:0;z-index:10;background:#ffffffcc;backdrop-filter:saturate(1.1) blur(6px);border-bottom:1px solid var(--border)}
+    header .wrap{max-width:1200px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    h1{font-size:18px;margin:0}
+    .pill{display:inline-block;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;color:var(--muted);font-size:12px}
+    .container{max-width:1200px;margin:0 auto;padding:16px}
+    .layout{
+      display:grid; gap:16px;
+      grid-template-columns: minmax(0,2.2fr) minmax(300px,1fr);
+      align-items:start;
+    }
+    @media(max-width:960px){ .layout{ grid-template-columns: 1fr; } }
+
+    /* Bảng điều khiển bên phải */
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px}
+    .card h2{margin:0 0 8px;font-size:16px}
+    label{font-size:13px;color:var(--muted)}
+    select,button,textarea{
+      width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:white;color:var(--text);outline:none
+    }
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .row>*{flex:1 1 160px}
+    .btn{cursor:pointer;font-weight:700}
+    .btn.primary{background:var(--accent);color:#fff;border-color:#1d4ed8}
+    .btn.danger{background:var(--danger);color:#fff;border-color:#b91c1c}
+    .btn.success{background:var(--ok);color:#fff;border-color:#15803d}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .muted{color:var(--muted)}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+    /* Vùng hiển thị đoạn văn – rõ ràng, dễ đọc */
+    .reading-panel{
+      background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:22px;
+      min-height:60vh; display:flex; align-items:center; justify-content:center;
+    }
+    .passage{
+      max-width:68ch;
+      font-size:clamp(22px, 2.4vw, 34px);
+      line-height:1.9;
+      letter-spacing:0.01em;
+      word-spacing:0.04em;
+      color:#0b1324;
+      text-align:left;
+      white-space:pre-wrap;
+    }
+    .passage mark{
+      background: #fff8c5; padding:0 4px; border-radius:6px;
+    }
+
+    .video-shell{background:#000;border-radius:12px;border:1px solid var(--border);overflow:hidden}
+    video{width:100%;height:auto;aspect-ratio:16/9;display:block}
+
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    @media(max-width:420px){ .stats{grid-template-columns:1fr 1fr} }
+    .stats .box{border:1px solid var(--border);border-radius:10px;padding:10px;background:#fff;text-align:center}
+    .big{font-size:22px;font-weight:800}
+    .small{font-size:12px}
+
+    details{border:1px dashed var(--border);border-radius:10px;background:#fff}
+    details summary{cursor:pointer;padding:10px 12px;color:var(--muted)}
+    details .inner{padding:0 12px 12px}
+    textarea#transcript{min-height:110px;resize:vertical}
+
+    .bar{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+    .bar .item{font-size:13px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Đọc to – Thử thách theo trình độ</h1>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span id="sid-pill" class="pill">Mã hồ sơ: …</span>
+        <span id="level-pill" class="pill">Trình độ: Cấp (độ khó) 1</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="layout">
+      <!-- Cột trái: Màn hình hiển thị đoạn văn -->
+      <section class="reading-panel" aria-label="Đoạn văn để đọc">
+        <div id="passage" class="passage"></div>
+      </section>
+
+      <!-- Cột phải: Trên là camera, dưới là các nút bấm -->
+      <aside>
+        <section class="card">
+          <h2>Màn hình quay camera</h2>
+          <div class="video-shell"><video id="preview" autoplay playsinline muted></video></div>
+          <div class="bar">
+            <div class="item">Trạng thái: <span id="status">Sẵn sàng</span></div>
+            <div class="item">Thời gian: <span id="timer" class="mono">00:00</span></div>
+          </div>
+        </section>
+
+        <section class="card" style="margin-top:12px">
+          <h2>Các nút điều khiển</h2>
+
+          <div class="row" style="margin-top:6px">
+            <button id="btn-start" class="btn primary">Bắt đầu ghi</button>
+            <button id="btn-stop" class="btn danger" disabled>Kết thúc</button>
+          </div>
+
+          <div class="bar">
+            <div class="item">Tên tệp: <span id="filename" class="mono">-</span></div>
+          </div>
+
+          <div class="stats" style="margin-top:10px">
+            <div class="box"><div class="small muted">WPM</div><div id="wpm" class="big">-</div></div>
+            <div class="box"><div class="small muted">WCPM</div><div id="wcpm" class="big">-</div></div>
+            <div class="box"><div class="small muted">Accuracy</div><div id="accuracy" class="big">-</div></div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <button id="btn-dl-video" class="btn">Tải video</button>
+            <button id="btn-dl-csv" class="btn">Tải CSV</button>
+            <button id="btn-recalc" class="btn">Phân tích lại</button>
+          </div>
+
+          <details style="margin-top:10px">
+            <summary>Hiển thị/Sửa transcript (nhận dạng tự động)</summary>
+            <div class="inner">
+              <textarea id="transcript" placeholder="Transcript sẽ hiển thị tại đây nếu trình duyệt hỗ trợ nhận dạng giọng nói. Bạn có thể chỉnh tay để kết quả chính xác hơn."></textarea>
+            </div>
+          </details>
+
+          <div class="row" style="margin-top:10px">
+            <button id="btn-open-drive" class="btn success">Mở thư mục Google Drive để nộp bài</button>
+            <button id="btn-copy-sid" class="btn">Sao chép Mã hồ sơ</button>
+          </div>
+          <div class="small muted" style="margin-top:6px">
+            Liên kết nộp: 
+            <a id="drive-link" target="_blank" class="mono" href="https://drive.google.com/drive/folders/1CX888ezuFxUHQcahO_1quhhqfONGfwSp?usp=drive_link">
+              https://drive.google.com/drive/folders/1CX888ezuFxUHQcahO_1quhhqfONGfwSp?usp=drive_link
+            </a>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // Cấu hình
+    // =========================
+    const DRIVE_URL = "https://drive.google.com/drive/folders/1CX888ezuFxUHQcahO_1quhhqfONGfwSp";
+    const SRLang = "vi-VN";
+    const ACC_THRESHOLD = 0.70; // 70%: >= thì lên cấp, < thì dừng
+    const GRADE_ORDER = ["L1","L2","L3","L4","L5"];
+
+    // Các đoạn văn (chỉ lấy thời điểm TRƯỚC can thiệp)
+    const PASSAGES = {
+      L1: `Buổi sáng. Nam thức dậy. Nam mở cửa. Gió mát vào phòng. Mẹ bảo Nam tưới cây. Nam cầm bình nước. Nam tưới từng chậu hoa. Con mèo đi theo. Mèo chạm chân Nam. Nam làm xong việc. Nam rửa tay. Nam ăn cơm nóng. Nam mỉm cười. Nam đi học.`,
+      L2: `Sáng Chủ nhật, Minh và em gái ra công viên gần nhà. Trên bãi cỏ, nhiều bạn nhỏ thả diều nhiều màu. Minh cầm dây diều và chạy theo gió. Cánh diều bay cao trên trời. Em gái nhặt lá và xếp thành hình mặt cười. Hai anh em ngồi bên hồ, chia bánh mì và sữa. Trước khi về, Minh nhặt một vài vỏ chai quanh ghế đá để giữ công viên sạch. Hai anh em vẫy chào chú bảo vệ rồi về nhà.`,
+      L3: `Rừng mưa là nhà của nhiều loài động vật và cây cối. Trên tán cây cao, những con khỉ nhảy từ cành này sang cành khác để tìm trái chín. Dưới đất ẩm, kiến xây tổ và mang lá về chỗ ở của chúng. Ban ngày, nắng xuyên qua kẽ lá giúp cây lớn lên. Ban đêm, ếch kêu bên vũng nước — dấu hiệu trời có thể mưa. Rễ cây bám sâu giữ đất không bị trôi. Khi người đến rừng, họ nên đi theo lối đã có, không bẻ cành và không vứt rác. Nếu rừng được bảo vệ, nước trong suối sẽ sạch hơn và không khí mát hơn. Nhờ vậy, nhiều làng ở sườn núi có nguồn nước quanh năm.`,
+      L4: `Trong khu phố chúng tôi, chương trình phân loại rác đã thực hiện được ba tháng. Mỗi nhà có ba thùng: rác hữu cơ, rác tái chế và rác còn lại. Người dân được hướng dẫn rửa sạch chai nhựa và gấp gọn thùng giấy trước khi bỏ vào thùng tái chế. Ban đầu nhiều người thấy phiền vì phải thay thói quen, nhưng khi thấy xe thu gom rác đến đúng giờ và đường phố sạch hơn, mọi người bắt đầu ủng hộ. Tổ dân phố còn tổ chức ngày đổi rác lấy cây xanh để khuyến khích trẻ em tham gia. Nếu phân loại tốt, nhà máy có thể tái chế nhiều hơn và giảm rác chôn lấp. Nhờ đó chi phí xử lý giảm, mùi hôi ít đi và khu phố sống dễ chịu hơn.`,
+      L5: `Nhóm Khoa học Xanh tổ chức một dự án nhỏ để khảo sát chất lượng không khí quanh trường. Các bạn phân công: ghi số lượng xe giờ cao điểm, đo bụi mịn bằng cảm biến đơn giản do thầy hướng dẫn lắp, và ghi hướng gió mỗi buổi sáng. Sau một tuần, dữ liệu cho thấy khi gió thổi từ đường lớn vào sân trường thì chỉ số bụi tăng rõ rệt. Khi mở cổng sau để tạo luồng gió chéo, nồng độ bụi giảm đáng kể mặc dù số xe không thay đổi. Nhóm thắc mắc vì sao có khác biệt và thử trồng thêm dải cây bụi dọc hàng rào. Kết quả tuần tiếp theo khả quan hơn, cho thấy cây xanh và thông gió tự nhiên giúp giảm bụi. Cuối cùng, các bạn viết báo cáo nêu quy trình, số liệu và hạn chế của thí nghiệm, đồng thời đề xuất nhà trường trồng thêm cây và điều chỉnh thời gian mở cổng để cải thiện chất lượng không khí.`
+    };
+
+    // =========================
+    // Trạng thái
+    // =========================
+    let sid = null;
+    let stream=null, mediaRecorder=null, chunks=[], recordedBlob=null, chosenMime="";
+    let recognition=null, recoActive=false, transcriptFinal="";
+    let tStart=0, tStop=0, timerId=null;
+
+    let currentGradeIndex = 0; // Bắt đầu L1
+    let progressionStopped = false;
+
+    let finalMetrics = null;       // Chỉ số của lần đọc cuối cùng (dùng cho CSV)
+    let finalGrade = null;         // Cấp của đoạn văn cuối cùng đã đọc
+    let recordingBaseName = "";    // Base name dùng khi tải file video/csv
+    let recordingGrade = "";       // Cấp tại thời điểm bấm "Bắt đầu ghi"
+
+    // =========================
+    // Helpers
+    // =========================
+    const $ = (sel)=>document.querySelector(sel);
+    function randomSID(){
+      const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let s="HS-"; for(let i=0;i<6;i++) s+=chars[Math.floor(Math.random()*chars.length)];
+      return s;
+    }
+    function getOrCreateSID(){
+      const key="reader_sid_v2";
+      const urlSid = new URL(location.href).searchParams.get("sid");
+      if (urlSid){ localStorage.setItem(key,urlSid); return urlSid; }
+      let s=localStorage.getItem(key);
+      if (!s){ s=randomSID(); localStorage.setItem(key,s); }
+      return s;
+    }
+    function tsNow(){
+      const d=new Date(), pad=n=>String(n).padStart(2,"0");
+      return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    }
+    function sanitize(s){ return String(s).replace(/[^a-zA-Z0-9_\-\.]/g,"-"); }
+    function mmss(ms){
+      const sec=Math.max(0,Math.floor(ms/1000)); const m=Math.floor(sec/60), s=sec%60;
+      return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+    }
+    function gradeLabel(g){ return "Độ khó " + (g||"L1").slice(1); }
+    function currentGrade(){ return GRADE_ORDER[currentGradeIndex]; }
+    function updateLevelPill(){ $("#level-pill").textContent = "Trình độ: " + gradeLabel(currentGrade()); }
+    function updatePassage(){
+      $("#passage").textContent = PASSAGES[currentGrade()];
+    }
+    function setFilenameLabel(name){ $("#filename").textContent = name || "-"; }
+
+    function wordList(text){
+      return (text||"").toLowerCase()
+        .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()\[\]"'“”‘’…？。！，、；：·]/g," ")
+        .replace(/\s+/g," ").trim().split(/\s+/).filter(Boolean);
+    }
+    function alignWER(refWords, hypWords){
+      const m=refWords.length, n=hypWords.length;
+      const dp=Array.from({length:m+1},()=>Array(n+1).fill(0));
+      const op=Array.from({length:m+1},()=>Array(n+1).fill(""));
+      for(let i=0;i<=m;i++){ dp[i][0]=i; op[i][0]="D"; }
+      for(let j=0;j<=n;j++){ dp[0][j]=j; op[0][j]="I"; }
+      op[0][0]="M";
+      for(let i=1;i<=m;i++){
+        for(let j=1;j<=n;j++){
+          const match=refWords[i-1]===hypWords[j-1];
+          const sub=dp[i-1][j-1]+(match?0:1);
+          const del=dp[i-1][j]+1;
+          const ins=dp[i][j-1]+1;
+          let best=sub, bop=match?"M":"S";
+          if (del<best){ best=del; bop="D"; }
+          if (ins<best){ best=ins; bop="I"; }
+          dp[i][j]=best; op[i][j]=bop;
+        }
+      }
+      let i=m,j=n,S=0,D=0,I=0,Correct=0;
+      while(i>0||j>0){
+        const cur=op[i][j];
+        if (i>0&&j>0&&(cur==="M"||cur==="S")){ if(cur==="M") Correct++; else S++; i--; j--; }
+        else if (i>0&&(cur==="D"||j===0)){ D++; i--; }
+        else if (j>0&&(cur==="I"||i===0)){ I++; j--; }
+        else break;
+      }
+      return {S,D,I,Correct,Nref:m,Nhyp:n};
+    }
+    function pickSupportedMime(){
+      const opts=[
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm",
+        "video/mp4;codecs=h264,aac"
+      ];
+      for (const m of opts){
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+      }
+      return "";
+    }
+
+    // =========================
+    // STT (tùy trình duyệt)
+    // =========================
+    function setupRecognition(){
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR){
+        $("#status").innerHTML = 'Sẵn sàng <span class="muted">(Thiết bị có thể không hỗ trợ nhận dạng)</span>';
+        return null;
+      }
+      const rec=new SR();
+      rec.continuous=true; rec.interimResults=true; rec.lang=SRLang;
+      rec.onresult=(e)=>{
+        let interim="";
+        for(let i=e.resultIndex;i<e.results.length;i++){
+          const r=e.results[i];
+          if (r.isFinal) transcriptFinal += " " + r[0].transcript;
+          else interim += " " + r[0].transcript;
+        }
+        $("#transcript").value = (transcriptFinal + " " + interim).trim();
+      };
+      rec.onerror = (e)=> console.warn("STT error:", e.error);
+      rec.onend = ()=>{ if (recoActive){ try{ rec.start(); }catch{} } };
+      return rec;
+    }
+
+    // =========================
+    // Ghi hình
+    // =========================
+    function baseName(grade){
+      return sanitize(`${sid}-${grade}-${tsNow()}`);
+    }
+    function updateTimer(){
+      const now=performance.now();
+      $("#timer").textContent = mmss(now - tStart);
+      timerId = requestAnimationFrame(updateTimer);
+    }
+
+    async function startRecording(){
+      if (progressionStopped){
+        alert("Bài đọc đã kết thúc. Vui lòng tải CSV/Video hoặc tải lại trang để bắt đầu phiên mới.");
+        return;
+      }
+      $("#status").textContent="Đang mở camera/mic...";
+      transcriptFinal=""; $("#transcript").value="";
+      chunks=[]; recordedBlob=null;
+
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+      }catch(e){
+        $("#status").textContent = "Không truy cập được camera/mic: " + e.message;
+        return;
+      }
+      $("#preview").srcObject = stream;
+
+      chosenMime = pickSupportedMime();
+      try{
+        mediaRecorder = new MediaRecorder(stream, chosenMime?{mimeType:chosenMime}:undefined);
+      }catch(e){
+        $("#status").textContent = "MediaRecorder lỗi: " + e.message; return;
+      }
+      mediaRecorder.ondataavailable = (e)=>{ if (e.data && e.data.size>0) chunks.push(e.data); };
+      mediaRecorder.onstop = ()=>{
+        const type=(chosenMime||"video/webm").split(";")[0];
+        recordedBlob = new Blob(chunks,{type});
+        $("#status").textContent = "Đã dừng ghi.";
+        const metrics = recalcMetrics();
+        // Ghi nhận lần đọc cuối cùng
+        finalMetrics = metrics;
+        finalGrade = recordingGrade; // lớp tại thời điểm bấm Start
+        // Tự động tăng cấp hoặc dừng
+        maybeAdvanceOrStop(metrics, recordingGrade);
+      };
+
+      // Ghi nhớ tên tệp cho lần ghi này
+      recordingGrade = currentGrade();
+      recordingBaseName = baseName(recordingGrade);
+      setFilenameLabel(`${recordingBaseName}.webm`);
+
+      mediaRecorder.start(1000);
+      tStart=performance.now();
+      $("#status").textContent="Đang ghi...";
+      $("#btn-start").disabled=true;
+      $("#btn-stop").disabled=false;
+      updateTimer();
+
+      recognition = setupRecognition();
+      if (recognition){ try{ recognition.start(); recoActive=true; }catch{} }
+    }
+
+    async function stopRecording(){
+      if (!mediaRecorder) return;
+      $("#btn-stop").disabled=true;
+      cancelAnimationFrame(timerId);
+      tStop=performance.now();
+      $("#timer").textContent = mmss(tStop - tStart);
+      try{ mediaRecorder.stop(); }catch{}
+      if (stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+      if (recognition){ recoActive=false; try{ recognition.stop(); }catch{} recognition=null; }
+      // Re-enable Start by default; maybeAdvanceOrStop có thể vô hiệu hóa sau
+      $("#btn-start").disabled=false;
+    }
+
+    // =========================
+    // Tăng cấp/Dừng theo Accuracy
+    // =========================
+    function maybeAdvanceOrStop(metrics, gradeJustRead){
+      const accPct = (metrics.Acc*100).toFixed(1);
+      const thrPct = (ACC_THRESHOLD*100).toFixed(0);
+      // Nếu đạt ngưỡng: lên lớp (nếu còn), ngược lại dừng
+      if (metrics.Acc >= ACC_THRESHOLD){
+        if (currentGradeIndex < GRADE_ORDER.length - 1){
+          currentGradeIndex += 1;
+          updateLevelPill();
+          updatePassage();
+          $("#status").textContent = `Accuracy ${accPct}% ≥ ${thrPct}% — Chuyển lên ${gradeLabel(currentGrade())}. Nhấn "Bắt đầu ghi" để tiếp tục.`;
+          // Chuẩn bị tên file dự kiến cho lần tiếp theo (hiển thị)
+          setFilenameLabel(`${baseName(currentGrade())}.webm`);
+        } else {
+          $("#status").textContent = `Accuracy ${accPct}% — Đã hoàn thành tối đa (Độ khó 5).`;
+          progressionStopped = true;
+          $("#btn-start").disabled = true;
+        }
+      } else {
+        $("#status").textContent = `Accuracy ${accPct}% < ${thrPct}% — Dừng bài đọc tại ${gradeLabel(gradeJustRead)}.`;
+        progressionStopped = true;
+        $("#btn-start").disabled = true;
+      }
+    }
+
+    // =========================
+    // Tính chỉ số
+    // =========================
+    function recalcMetrics(){
+      const passage=$("#passage").textContent||"";
+      const hyp=$("#transcript").value||"";
+      const ref=wordList(passage), hypW=wordList(hyp);
+      const {S,D,I,Correct,Nref,Nhyp} = alignWER(ref,hypW);
+      const durMs=Math.max(1,(tStop||performance.now())-(tStart||performance.now()));
+      const durMin=durMs/60000;
+      const WPM=Nhyp/durMin, WCPM=Math.max(0,Correct)/durMin, Acc=Nref?(Correct/Nref):0;
+      $("#wpm").textContent=isFinite(WPM)?WPM.toFixed(1):"-";
+      $("#wcpm").textContent=isFinite(WCPM)?WCPM.toFixed(1):"-";
+      $("#accuracy").textContent=isFinite(Acc)?(Acc*100).toFixed(1)+"%":"-";
+      return {S,D,I,Correct,Nref,Nhyp,durMs,WPM,WCPM,Acc,hypText:hyp};
+    }
+
+    function buildCSV(metrics, videoName, gradeForRow){
+      const info={
+        sid,
+        grade: gradeForRow,                // Trình độ lớp của đoạn văn cuối cùng
+        timestamp:new Date().toISOString(),
+        video_filename:videoName,
+        duration_seconds:(metrics.durMs/1000).toFixed(3),
+        ref_word_count:metrics.Nref,
+        hyp_word_count:metrics.Nhyp,
+        correct:metrics.Correct,
+        S:metrics.S, D:metrics.D, I:metrics.I,
+        WPM:metrics.WPM.toFixed(3),
+        WCPM:metrics.WCPM.toFixed(3),
+        Accuracy:metrics.Acc.toFixed(6),
+        transcript:metrics.hypText
+      };
+      const header=Object.keys(info);
+      const row=header.map(k=>{
+        const s=String(info[k] ?? "");
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s;
+      });
+      return header.join(",") + "\n" + row.join(",");
+    }
+
+    function downloadBlob(blob, filename){
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");
+      a.href=url; a.download=filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 400);
+    }
+
+    // =========================
+    // Sự kiện
+    // =========================
+    $("#btn-start").addEventListener("click", startRecording);
+    $("#btn-stop").addEventListener("click", stopRecording);
+    $("#btn-recalc").addEventListener("click", ()=>{
+      finalMetrics = recalcMetrics();
+      finalGrade = finalGrade || currentGrade(); // nếu chưa có lần dừng nào
+    });
+
+    $("#btn-dl-video").addEventListener("click", ()=>{
+      if (!recordedBlob){ alert("Chưa có video. Hãy Bắt đầu ghi và Kết thúc trước."); return; }
+      const ext = recordedBlob.type.includes("mp4") ? "mp4" : "webm";
+      const file = `${recordingBaseName || baseName(finalGrade || currentGrade())}.${ext}`;
+      downloadBlob(recordedBlob, file);
+    });
+
+    $("#btn-dl-csv").addEventListener("click", ()=>{
+      // Dùng chỉ số của đoạn văn cuối cùng
+      const m = finalMetrics || recalcMetrics();
+      const gradeForRow = finalGrade || recordingGrade || currentGrade();
+      const ext = recordedBlob && recordedBlob.type.includes("mp4") ? "mp4" : "webm";
+      const videoName = `${recordingBaseName || baseName(gradeForRow)}.${ext}`;
+      const csv=buildCSV(m, videoName, gradeForRow);
+      const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+      // Đặt tên CSV theo lần đọc cuối cùng
+      const csvNameBase = (recordingBaseName || baseName(gradeForRow));
+      downloadBlob(blob, `${csvNameBase}.csv`);
+    });
+
+    $("#btn-open-drive").addEventListener("click", ()=>{
+      window.open(DRIVE_URL, "_blank");
+    });
+
+    $("#btn-copy-sid").addEventListener("click", async ()=>{
+      try{ await navigator.clipboard.writeText(sid); alert("Đã sao chép Mã hồ sơ: " + sid); }
+      catch{ alert("Không sao chép được, vui lòng chạm giữ để chọn và sao chép: " + sid); }
+    });
+
+    // =========================
+    // Khởi tạo
+    // =========================
+    (function init(){
+      sid = getOrCreateSID();
+      $("#sid-pill").textContent = "Mã hồ sơ: " + sid;
+      updateLevelPill();
+      updatePassage();
+      setFilenameLabel("-");
+      $("#drive-link").href = DRIVE_URL;
+    })();
+  </script>
+</body>
+</html>
